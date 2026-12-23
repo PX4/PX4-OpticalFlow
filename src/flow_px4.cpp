@@ -57,7 +57,7 @@ OpticalFlowPX4::OpticalFlowPX4(float f_length_x, float f_length_y, int ouput_rat
 	initLimitRate();
 
 	//init the PX4Flow instance
-	px4_flow = new PX4Flow(img_width, search_size, flow_feature_threshold, flow_value_threshold);
+	px4_flow = new PX4Flow(img_width, img_height, search_size, flow_feature_threshold, flow_value_threshold);
 	initialized = false;
 	img_old = new uint8_t[image_width * image_height];
 }
