@@ -48,9 +48,10 @@
 #define NUM_BLOCKS	5 // x & y number of tiles to check
 
 
-PX4Flow::PX4Flow(uint32_t image_width_, uint32_t search_size_,
+PX4Flow::PX4Flow(uint32_t image_width_, uint32_t image_height_, uint32_t search_size_,
 		 uint32_t flow_feature_threshold_, uint32_t flow_value_threshold_) :
 	image_width(image_width_),
+	image_height(image_height_),
 	search_size(search_size_),
 	flow_feature_threshold(flow_feature_threshold_),
 	flow_value_threshold(flow_value_threshold_)
@@ -356,9 +357,29 @@ uint8_t PX4Flow::compute_flow(uint8_t *image1, uint8_t *image2, float x_rate, fl
 	const uint16_t hist_size = 2 * (winmax - winmin + 1) + 1;
 
 	/* variables */
+	const uint32_t search_margin = (search_size + 1) + TILE_SIZE;
+
+	/* a frame smaller than the search window would wrap the unsigned
+	   bound math below and index far outside the image buffers, so
+	   reject it before computing any pixel offset */
+	if (image_width <= search_margin || image_height <= search_margin) {
+		*pixel_flow_x = 0.0f;
+		*pixel_flow_y = 0.0f;
+		return 0;
+	}
+
 	uint16_t pixLo = search_size + 1;
-	uint16_t pixHi = image_width - (search_size + 1) - TILE_SIZE;
-	uint16_t pixStep = (pixHi - pixLo) / NUM_BLOCKS + 1;
+	uint16_t pixHiX = image_width - search_margin;
+	uint16_t pixHiY = image_height - search_margin;
+
+	if (pixHiX <= pixLo || pixHiY <= pixLo) {
+		*pixel_flow_x = 0.0f;
+		*pixel_flow_y = 0.0f;
+		return 0;
+	}
+
+	uint16_t pixStepX = (pixHiX - pixLo) / NUM_BLOCKS + 1;
+	uint16_t pixStepY = (pixHiY - pixLo) / NUM_BLOCKS + 1;
 	uint16_t i, j;
 	uint32_t acc[8]; // subpixels
 	uint16_t histx[hist_size]; // counter for x shift
@@ -377,8 +398,8 @@ uint8_t PX4Flow::compute_flow(uint8_t *image1, uint8_t *image2, float x_rate, fl
 
 	/* iterate over all patterns
 	 */
-	for (j = pixLo; j < pixHi; j += pixStep) {
-		for (i = pixLo; i < pixHi; i += pixStep) {
+	for (j = pixLo; j < pixHiY; j += pixStepY) {
+		for (i = pixLo; i < pixHiX; i += pixStepX) {
 			/* test pixel if it is suitable for flow tracking */
 			uint32_t diff = compute_diff(image1, i, j, image_width);
 
@@ -429,15 +450,15 @@ uint8_t PX4Flow::compute_flow(uint8_t *image1, uint8_t *image2, float x_rate, fl
 				/* feed histogram filter*/
 				uint8_t hist_index_x = 2 * sumx + (winmax - winmin + 1);
 
-				if (subdirs[i] == 0 || subdirs[i] == 1 || subdirs[i] == 7) { hist_index_x += 1; }
+				if (mindir == 0 || mindir == 1 || mindir == 7) { hist_index_x += 1; }
 
-				if (subdirs[i] == 3 || subdirs[i] == 4 || subdirs[i] == 5) { hist_index_x += -1; }
+				if (mindir == 3 || mindir == 4 || mindir == 5) { hist_index_x += -1; }
 
 				uint8_t hist_index_y = 2 * sumy + (winmax - winmin + 1);
 
-				if (subdirs[i] == 5 || subdirs[i] == 6 || subdirs[i] == 7) { hist_index_y += -1; }
+				if (mindir == 5 || mindir == 6 || mindir == 7) { hist_index_y += -1; }
 
-				if (subdirs[i] == 1 || subdirs[i] == 2 || subdirs[i] == 3) { hist_index_y += 1; }
+				if (mindir == 1 || mindir == 2 || mindir == 3) { hist_index_y += 1; }
 
 				histx[hist_index_x]++;
 				histy[hist_index_y]++;

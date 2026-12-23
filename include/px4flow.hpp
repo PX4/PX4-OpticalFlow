@@ -48,6 +48,7 @@ class PX4Flow
 private:
 	//params which can be set
 	uint32_t image_width;
+	uint32_t image_height;
 	uint32_t search_size;
 	uint32_t flow_feature_threshold;
 	uint32_t flow_value_threshold;
@@ -64,7 +65,7 @@ private:
 
 public:
 
-	PX4Flow(uint32_t image_width_, uint32_t search_size_,
+	PX4Flow(uint32_t image_width_, uint32_t image_height_, uint32_t search_size_,
 		uint32_t flow_feature_threshold_, uint32_t flow_value_threshold_);
 	uint8_t compute_flow(uint8_t *image1, uint8_t *image2, float x_rate, float y_rate,
 			     float z_rate, float *pixel_flow_x, float *pixel_flow_y);
